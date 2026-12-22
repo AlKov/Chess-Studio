@@ -6,7 +6,9 @@ from flask import Flask, request, abort, Response
 
 app = Flask(__name__)
 app.config.update(
-    MAX_CONTENT_LENGTH=16 * 1024**2, DATABASE=os.getenv("STUDIO_DB", "studio.sqlite")
+    TRUSTED_HOSTS=["localhost", "127.0.0.1", "[::1]"],
+    MAX_CONTENT_LENGTH=16 * 1024**2,
+    DATABASE=os.getenv("STUDIO_DB", "studio.sqlite"),
 )
 
 
@@ -23,7 +25,10 @@ def init():
   create table if not exists players(id integer primary key,name text,profile text default '{}');
   create table if not exists games(id text primary key,white integer references players,black integer references players,summary text,data text);
   create table if not exists sources(game text references games,name text,raw blob,primary key(game,name,raw));
-  pragma user_version=1;
+  create table if not exists productions(id integer primary key,game text not null references games,title text not null,document text not null,version integer default 1);
+  create table if not exists preferences(id integer primary key, body text);
+  create table if not exists speech(hash text primary key, duration real, wav blob);
+  pragma user_version=3;
   """)
         if (
             Path("demo.pgn").exists()
@@ -302,6 +307,10 @@ def game(gid, fmt):
                 writer.writerow(dict(n, game_id=gid))
         return Response(buf.getvalue(), mimetype="text/csv")
 
+
+from production import register
+
+register(app, db)
 
 if __name__ == "__main__":
     init()

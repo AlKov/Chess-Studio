@@ -25,8 +25,56 @@ let catalog,
   timer,
   flipped = false,
   serial = 0;
-let projects = JSON.parse(localStorage.studio || '[{"name":"My studio"}]'),
-  project = projects[+localStorage.current || 0];
+let project = JSON.parse(localStorage.libraryCursor || "{}");
+let savedProductions = [];
+async function refreshProjects() {
+  let saved = await api("/productions");
+  savedProductions = saved;
+  options(
+    "projects",
+    saved.map((p) => [p.id, p.title + " · #" + p.id]),
+    "Open project…",
+  );
+  $("projects").value = "";
+}
+function createProject() {
+  stop();
+  let games = catalog.games.filter((x) => !x.error);
+  if (!games.length) return show("<h2>Import a valid game first</h2>");
+  show(
+    '<h2>New video project</h2><form id="create"><label>Game<select id="pick"></select></label><label>Project title<input id="title" required maxlength="140"></label><p>Start with a 16:9 preview and an editable timeline built from the moves and annotations. No API call yet.</p><button class="primary">Create project & open timeline →</button></form>',
+  );
+  options(
+    "pick",
+    games.map((x) => [
+      x.id,
+      x.h.White + " vs " + x.h.Black + " · " + x.h.Event + " · R" + x.h.Round,
+    ]),
+  );
+  if (g && !g.error) $("pick").value = g.id;
+  $("pick").onchange = () => {
+    let h = games.find((x) => x.id === $("pick").value).h;
+    $("title").value =
+      h.White.split(",")[0] +
+      " – " +
+      h.Black.split(",")[0] +
+      " · Round " +
+      h.Round;
+  };
+  $("pick").onchange();
+  $("create").onsubmit = async (e) => {
+    e.preventDefault();
+    let title = $("title").value.trim();
+    if (!title) return;
+    e.target.querySelector("button").disabled = true;
+    let r = await api("/productions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Studio": "1" },
+      body: JSON.stringify({ title, game: $("pick").value }),
+    });
+    location.href = "/static/editor.html?id=" + r.id;
+  };
+}
 function options(id, items, label) {
   let el = $(id),
     old = el.value;
@@ -38,16 +86,13 @@ function options(id, items, label) {
 function remember() {
   project.id = g?.id;
   project.move = node?.node_id;
-  localStorage.current = projects.indexOf(project);
-  localStorage.studio = JSON.stringify(projects);
+  localStorage.libraryCursor = JSON.stringify(project);
 }
 async function load() {
   catalog = await api("/catalog");
-  options(
-    "projects",
-    projects.map((p, i) => [i, p.name]),
-  );
-  $("projects").value = projects.indexOf(project);
+  $("stats").textContent =
+    catalog.games.length + " games  ·  " + catalog.players.length + " players";
+  await refreshProjects();
   for (let [k, label] of [
     ["year", "All years"],
     ["event", "All events"],
@@ -78,18 +123,10 @@ async function load() {
   }
 }
 $("projects").onchange = () => {
-  project = projects[+$("projects").value];
-  load();
+  if ($("projects").value)
+    location.href = "/static/editor.html?id=" + $("projects").value;
 };
-$("newProject").onclick = () => {
-  let name = prompt("Project name")?.trim();
-  if (name) {
-    project = { name };
-    projects.push(project);
-    remember();
-    load();
-  }
-};
+$("newProject").onclick = createProject;
 function list() {
   let games = catalog.games.filter(
     (x) =>
@@ -131,6 +168,7 @@ function list() {
 for (let k of ["year", "event", "person", "search"]) $(k).oninput = list;
 async function openGame(x, id) {
   stop();
+  $("startVideo")?.remove();
   let ticket = ++serial,
     record = await api("/game/" + x.id + ".json");
   if (ticket !== serial) return;
@@ -153,6 +191,39 @@ async function openGame(x, id) {
     '</small><p class="ok">' +
     (g.error ? "Parse error" : "✓ Parsed · " + line.length + " plies") +
     "</p>";
+  if (!g.error) {
+    let b = document.createElement("button");
+    b.className = "primary";
+    b.id = "startVideo";
+    const previous = savedProductions.find((v) => v.game === x.id);
+    b.textContent = previous
+      ? "Resume video project →"
+      : "Start video production →";
+    b.onclick = async () => {
+      stop();
+      if (previous) {
+        location.href = "/static/editor.html?id=" + previous.id;
+        return;
+      }
+      b.disabled = true;
+      let h = x.h;
+      let r = await api("/productions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Studio": "1" },
+        body: JSON.stringify({
+          title:
+            h.White.split(",")[0] +
+            " – " +
+            h.Black.split(",")[0] +
+            " · Round " +
+            h.Round,
+          game: x.id,
+        }),
+      });
+      location.href = "/static/editor.html?id=" + r.id;
+    };
+    $("summary").append(b);
+  }
   $("exports").innerHTML = ["json", "csv", "pgn"]
     .map(
       (ext) =>
@@ -401,13 +472,6 @@ $("files").onchange = async (e) => {
   });
   await load();
   show("<h2>Import report</h2><pre>" + esc(report.join("\n")) + "</pre>");
-};
-$("settings").onclick = () => {
-  show(
-    '<h2>Settings</h2>Playback interval<select id="speed"><option value="450">Fast</option><option value="900">Normal</option><option value="1800">Slow</option></select><p>Local library · SQLite</p>Engine, narration and rendering are unavailable in this build.',
-  );
-  $("speed").value = localStorage.speed || 900;
-  $("speed").onchange = (e) => (localStorage.speed = e.target.value);
 };
 $("players").onclick = () => {
   let keys = ["name", "title", "aliases", "bio", "style", "openings"];

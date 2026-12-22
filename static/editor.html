@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Video project · Chess Studio</title>
+  <link rel="stylesheet" href="style.css" /><link
+    rel="stylesheet"
+    href="editor.css"
+  />
+  <header>
+    <a href="/" id="library">‹ Dashboard</a
+    ><strong id="name">Loading project…</strong><small id="saved"></small
+    ><span></span
+    ><button id="settings" aria-label="Settings" title="Settings">⚙︎</button
+    ><button id="export">↓ Script</button
+    ><button id="audio">Create audio</button
+    ><button id="generate" class="primary">Create narration</button>
+  </header>
+  <div id="work">
+    <div class="workspace">
+      <div class="stage">
+        <div class="bar">
+          <b>Program preview</b><small>16:9 &nbsp; / &nbsp; 1920 × 1080</small>
+        </div>
+        <div id="film">
+          <div id="cast"></div>
+          <div id="center"><div id="screen"></div></div>
+          <div id="rail">
+            <div>
+              <span id="side"></span>
+              <h2 id="san"></h2>
+              <span id="move"></span>
+            </div>
+            <p id="notice"></p>
+            <div id="end"></div>
+          </div>
+        </div>
+        <div id="transport">
+          <button id="prev" title="Previous cue">‹</button
+          ><button class="primary" id="run">▶︎ Play</button
+          ><button id="forward" title="Next cue">›</button
+          ><output id="counter"></output><small id="voice"></small>
+        </div>
+      </div>
+      <div class="script">
+        <div class="bar"><b>Narration</b><small id="origin"></small></div>
+        <div id="contents">
+          <div class="bar"><b id="cue"></b><small id="duration"></small></div>
+          <label>Scene label<input id="label" maxlength="100" /></label>
+          <label
+            >Spoken text<textarea
+              id="words"
+              rows="5"
+              maxlength="8000"
+              placeholder="Write commentary, or leave a quiet beat…"
+            ></textarea>
+          </label>
+          <button id="one">Generate this cue</button>
+          <details open>
+            <summary>Move evidence</summary>
+            <p id="facts"></p>
+            <div id="source"></div>
+          </details>
+          <details>
+            <summary>Project settings</summary>
+            <label
+              >Announcement in right panel<textarea
+                id="announcement"
+                rows="2"
+                maxlength="110"
+              ></textarea></label
+            ><label
+              >Estimated words per minute<input
+                id="pace"
+                type="number"
+                min="80"
+                max="240"
+            /></label>
+          </details>
+        </div>
+      </div>
+    </div>
+    <div class="timeline">
+      <div class="bar">
+        <b>Narration timeline</b><small id="estimate"></small
+        ><button id="minus">−</button><button id="plus">+</button>
+      </div>
+      <input
+        id="scrub"
+        aria-label="Seek through narration"
+        type="range"
+        min="0"
+        step=".01"
+        value="0"
+      />
+      <div id="scroll">
+        <div id="track">
+          <div id="clips"></div>
+          <div id="needle"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <dialog>
+    <form id="config">
+      <button type="button" id="cancel" style="float: right">✕</button>
+      <h2 id="heading"></h2>
+      <p id="who"></p>
+      <p id="disclosure"></p>
+      <p id="error" role="alert"></p>
+      <div class="bar">
+        <button type="button" id="draft">⚙︎ Global settings</button
+        ><button class="primary" id="send">Generate draft</button>
+      </div>
+    </form>
+    <div id="review" hidden>
+      <h2>Review generated draft</h2>
+      <p>
+        Check the commentary before applying it. Only the selected cues will
+        change.
+      </p>
+      <div id="changes"></div>
+      <div class="bar">
+        <button id="discard">Discard</button
+        ><button id="apply" class="primary">Apply to timeline</button>
+      </div>
+    </div>
+  </dialog>
+  <script src="settings.js"></script>
+  <script src="editor.js"></script>
+</html>

@@ -353,3 +353,99 @@ p {
     display: none;
   }
 }
+#startVideo {
+  width: 100%;
+  margin-top: 6px;
+}
+textarea {
+  background: #13191c;
+  color: #e6efeb;
+  font: 14px/1.5 system-ui;
+  border: 1px solid #384346;
+  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+  resize: vertical;
+  display: block;
+}
+#create label {
+  display: block;
+  margin: 14px 0;
+}
+#summary {
+  padding: 14px 18px 8px;
+}
+#summary h2 {
+  margin-bottom: 3px;
+}
+.dashboard {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 2vw;
+  background: #171d1e;
+  border-bottom: 1px solid var(--line);
+}
+.dashboard b {
+  font-size: 17px;
+}
+.dashboard button {
+  margin-left: auto;
+  color: var(--accent);
+  background: transparent;
+  padding: 6px;
+}
+#settings {
+  font: 23px/22px system-ui;
+  padding: 8px 11px;
+}
+#preferences {
+  width: min(94%, 590px);
+  max-height: 92dvh;
+}
+#preferences nav {
+  margin-bottom: 15px;
+}
+#preferences nav button {
+  flex: 1;
+}
+#preferences label {
+  display: block;
+  margin: 10px 0;
+}
+#preferences p {
+  color: #b0c0ba;
+  font-size: 13px;
+  margin: 10px 0;
+}
+#preferences small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#preferences .pair {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#preferences .pair > * {
+  flex: 1;
+}
+#preferences #prefError {
+  color: #ffbd7f;
+}
+#preferences input[type="range"] {
+  display: block;
+  margin-top: 15px;
+  padding: 0;
+}
+#preferences input {
+  font-size: 14px;
+}
+@media (min-width: 951px) {
+  main {
+    height: calc(100dvh - 125px);
+  }
+  section {
+    width: min(90%, calc(100dvh - 341px));
+  }
+}

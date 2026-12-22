@@ -8,11 +8,15 @@
   <header>
     <strong><i>♞</i> Chess Studio</strong
     ><select id="projects" aria-label="Projects"></select
-    ><button id="newProject">＋ Project</button><span></span
-    ><button id="players">Players</button><button id="settings">Settings</button
+    ><button id="newProject">＋ New project</button><span></span
+    ><button id="players">Players</button
+    ><button id="settings" aria-label="Settings" title="Settings">⚙︎</button
     ><button class="primary" id="upload">↑ &nbsp; Import PGN</button
     ><input hidden type="file" multiple accept=".pgn,.csv" id="files" />
   </header>
+  <div class="dashboard">
+    <b>Dashboard</b><small id="stats"></small><button id="defaults"></button>
+  </div>
   <main>
     <aside>
       <div class="pad">
@@ -66,4 +70,5 @@
     <div id="modal"></div>
   </dialog>
   <script src="/static/studio.js"></script>
+  <script src="/static/settings.js"></script>
 </html>
