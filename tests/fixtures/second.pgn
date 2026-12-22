@@ -1,0 +1,9 @@
+[Event "Final"]
+[Date "2021.02.01"]
+[White "Alex North"]
+[Black "South"]
+[SetUp "1"]
+[FEN "7k/P7/8/8/8/8/8/4K3 w - - 0 40"]
+[Result "*"]
+
+40. a8=N *

@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Chess Studio</title>
+  <link rel="stylesheet" href="/static/style.css" />
+  <header>
+    <strong><i>♞</i> Chess Studio</strong
+    ><select id="projects" aria-label="Projects"></select
+    ><button id="newProject">＋ Project</button><span></span
+    ><button id="players">Players</button><button id="settings">Settings</button
+    ><button class="primary" id="upload">↑ &nbsp; Import PGN</button
+    ><input hidden type="file" multiple accept=".pgn,.csv" id="files" />
+  </header>
+  <main>
+    <aside>
+      <div class="pad">
+        <h2>Game library <small id="total"></small></h2>
+        <input
+          type="search"
+          placeholder="Search players, opening…"
+          id="search"
+        />
+        <div class="line">
+          <select id="year"></select
+          ><select id="event"></select>
+        </div>
+        <select id="person"></select>
+      </div>
+      <div id="games"></div>
+    </aside>
+    <section>
+      <div id="top"></div>
+      <div id="board"></div>
+      <div id="bottom"></div>
+      <div class="line">
+        <input
+          type="range"
+          min="0"
+          value="0"
+          id="seek"
+          aria-label="Mainline"
+        /><small id="progress"></small>
+      </div>
+      <nav>
+        <button title="Flip board" id="flip">⇅</button
+        ><button title="First" id="first">|‹</button
+        ><button title="Back" id="back">‹</button
+        ><button title="Play or pause" class="primary" id="play">▶︎</button
+        ><button title="Forward" id="next">›</button
+        ><button title="Last" id="last">›|</button
+        ><button title="Main line" id="home">↩︎</button>
+      </nav>
+    </section>
+    <article>
+      <div class="pad" id="summary"></div>
+      <nav id="tabs"></nav>
+      <div id="inspector"></div>
+      <div id="details"></div>
+      <footer id="exports"></footer>
+    </article>
+  </main>
+  <dialog>
+    <button id="close" style="float: right">✕</button>
+    <div id="modal"></div>
+  </dialog>
+  <script src="/static/studio.js"></script>
+</html>

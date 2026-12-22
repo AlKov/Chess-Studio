@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.sqlite*
+.pytest_cache/
+.env
+demo.pgn
+
+*.pgn
+!tests/fixtures/*.pgn
