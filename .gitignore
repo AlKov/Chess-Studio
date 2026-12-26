@@ -7,3 +7,8 @@ demo.pgn
 
 *.pgn
 !tests/fixtures/*.pgn
+
+/codex-handoff/
+/static/motion/Magnus.png
+/static/motion/Vishy.png
+/static/motion/rail.png

@@ -315,3 +315,107 @@ button:disabled {
     flex-wrap: wrap;
   }
 }
+@font-face {
+  font-family: DM;
+  src: url(motion/DM.ttf);
+  font-weight: 100 1000;
+}
+#film {
+  display: block;
+  position: relative;
+}
+#film > div {
+  display: none;
+}
+#output {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#analysisBox {
+  white-space: pre-line;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #cce4f4;
+  margin: 6px 0;
+}
+#variations {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 12px;
+}
+#variations button {
+  white-space: normal;
+  text-align: left;
+  font-size: 13px;
+  padding: 7px;
+}
+#engineState {
+  font-size: 13px;
+}
+.clip.pivot:not(.current) b {
+  box-shadow: inset 0 3px #ffbf78;
+}
+#branch {
+  position: relative;
+  height: 26px;
+}
+#branch:empty {
+  display: none;
+}
+#branch button {
+  position: absolute;
+  top: 0;
+  background: #31567b;
+  color: #e4f4ff;
+  white-space: nowrap;
+  overflow: hidden;
+  border-right: 2px solid #101919;
+}
+#asideLesson {
+  background: #173851;
+  color: #def3ff;
+  padding: 12px;
+  border-radius: 8px;
+  line-height: 1.45;
+}
+#teach,
+#sample {
+  color: #bfec94;
+}
+.timeline button[hidden] {
+  display: none;
+}
+#inspector {
+  padding: 9px 12px;
+  background: #13202a;
+  border: 1px solid #344759;
+  border-radius: 9px;
+  margin-bottom: 10px;
+}
+#inspector summary {
+  color: #a7dbff;
+  font-weight: 650;
+  cursor: pointer;
+}
+#decision {
+  padding: 10px 0;
+  color: #caf791;
+  font-size: 14px;
+}
+#reason {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #c2d6e3;
+  font: 13px/1.55 system-ui;
+}
+#choice {
+  max-width: 100%;
+  width: 100%;
+}
+#moments {
+  color: #b6dfef;
+}
+.timeline .bar {
+  flex-wrap: wrap;
+}

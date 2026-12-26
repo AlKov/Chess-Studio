@@ -1,3 +1,4 @@
+import { makeStage } from "./stage.js";
 const $ = (id) => document.getElementById(id),
   esc = (x) =>
     String(x ?? "")
@@ -122,7 +123,30 @@ function position(i) {
   $("end").textContent =
     i === line.length - 1 && g.h.Result !== "*" ? g.h.Result : "";
 }
+let steps = [],
+  activeStep = null,
+  soundStart = 0;
+function speechRows() {
+  return doc.segments.concat(
+    (doc.lesson?.frames || []).map((f, i) => ({
+      ...f,
+      ply: doc.segments.length + i,
+    })),
+  );
+}
 function timeline() {
+  steps = [];
+  activeStep = null;
+  const highlights = project.facts.filter((f) => f.highlight).map((f) => f.ply);
+  $("moments").textContent = "Highlights · " + highlights.length;
+  $("moments").disabled = !highlights.length;
+  $("moments").onclick = () =>
+    jump(highlights.find((i) => i > idx) || highlights[0]);
+  $("speed").value = doc.bookSeconds ?? 1.25;
+  $("teach").hidden = !(doc.lesson || project.suggestion);
+  $("teach").textContent = doc.lesson ? "Next analysis" : "Preview analysis";
+  $("omit").hidden = !doc.lesson;
+  $("branch").replaceChildren();
   total = 0;
   clock = doc.segments.map((r, i) => {
     let duration =
@@ -131,16 +155,45 @@ function timeline() {
         2.4,
         ((r.text.trim().match(/\S+/g) || []).length * 60) / doc.pace,
       );
+    if (i && project.facts[i - 1]?.book && !r.text.trim())
+      duration = doc.bookSeconds ?? 1.25;
+    if (!i) duration = Math.max(10, duration);
     let a = { start: total, duration };
     total += duration;
+    if (doc.lesson) {
+      doc.lesson.frames.forEach((f, k) => {
+        if ((f.anchor ?? doc.lesson.anchor) !== i) return;
+        const id = doc.segments.length + k,
+          duration =
+            f.title === "Think"
+              ? 10
+              : audio[id]?.duration ||
+                Math.max(2.4, (f.text.split(/\s+/).length * 60) / doc.pace);
+        const step = { ...f, id, start: total, duration };
+        steps.push(step);
+        let button = document.createElement("button");
+        button.textContent =
+          f.title === "Think" ? "10 s · Find the move" : f.title;
+        button.title = f.text;
+        button.style.left = total * scale + "px";
+        button.style.width = duration * scale + "px";
+        button.onclick = () => {
+          stop();
+          seek(step.start, true);
+        };
+        $("branch").append(button);
+        total += duration;
+        a.duration += duration;
+      });
+    }
     return a;
   });
   $("estimate").textContent =
     Object.keys(audio).length +
     " / " +
-    doc.segments.filter((x) => x.text.trim()).length +
+    speechRows().filter((x) => x.text.trim()).length +
     " voiced · " +
-    (doc.segments.some((r, i) => r.text.trim() && !audio[i])
+    (speechRows().some((r, i) => r.text.trim() && !audio[i])
       ? "Estimated "
       : "") +
     stamp(total);
@@ -150,6 +203,7 @@ function timeline() {
       let b = document.createElement("button"),
         r = doc.segments[i];
       b.className = "clip";
+      if (project.facts[i - 1]?.highlight) b.classList.add("pivot");
       b.style.width = c.duration * scale + "px";
       b.title = stamp(c.start) + " · " + r.label + " · " + r.text;
       b.innerHTML =
@@ -184,6 +238,7 @@ function update() {
   $("clips").children[idx].classList.add("current");
 }
 function paint() {
+  showEvidence();
   position(idx);
   let r = doc.segments[idx],
     f = project.facts[idx - 1],
@@ -201,6 +256,14 @@ function paint() {
     ? [
         f.side + " " + n.geometry.piece,
         n.geometry.origin + " → " + n.geometry.destination,
+        ...(f.opening
+          ? [
+              f.opening.eco +
+                " · " +
+                f.opening.name +
+                (f.opening.transposition ? " (transposition)" : ""),
+            ]
+          : []),
         ...f.facts,
         ...(f.alternatives.length
           ? ["PGN alternatives: " + f.alternatives.join(", ")]
@@ -209,7 +272,7 @@ function paint() {
     : g.h.Event + " · Round " + g.h.Round + " · " + g.h.Date;
   $("source").textContent =
     f?.note || (!idx && introNote)
-      ? (g.h.Annotator || "PGN") + " — " + (f?.note || introNote)
+      ? "PGN note — " + (f?.note || introNote)
       : "No source note for this cue.";
   update();
 }
@@ -223,6 +286,7 @@ function progress() {
     s.scrollLeft = Math.max(0, x - 40);
 }
 function stop() {
+  closeLine();
   cancelAnimationFrame(frame);
   playing = false;
   live.pause();
@@ -231,6 +295,7 @@ function stop() {
 }
 function seek(value, force = false) {
   t = Math.max(0, Math.min(value, total));
+  if (!idx && stage) stage.intro(t);
   let next = clock.findIndex((c) => c.start + c.duration > t);
   if (next < 0) next = clock.length - 1;
   if (next !== idx || force) {
@@ -238,12 +303,57 @@ function seek(value, force = false) {
     paint();
   }
   progress();
-  if (playing && lastSound !== idx) {
+  const step = steps.find((s) => t >= s.start && t < s.start + s.duration);
+  if (step !== activeStep || force) {
+    activeStep = step;
+    $("asideLesson").hidden = !step;
+    if (step) {
+      const countdown = step.title === "Think";
+      const label = countdown
+        ? "Find the move"
+        : step.title === "Game"
+          ? "Back to game"
+          : step.title === "Your move"
+            ? "Your move"
+            : "What if?";
+      stage.board(
+        step.fen,
+        step.last,
+        [],
+        label,
+        step.last.length || step.arrow
+          ? step.title
+          : countdown
+            ? "10 seconds"
+            : step.title === "Game"
+              ? "Play resumes"
+              : "Think ahead",
+        step.arrow,
+      );
+      $("asideLesson").textContent =
+        label +
+        " · " +
+        (step.text || step.reason || step.title) +
+        (step.arrow
+          ? " · candidate #" + step.rank + " before " + line[idx + 1]?.san
+          : "");
+      $("voice").textContent = "Analysis track";
+    } else {
+      historical();
+      update();
+    }
+  }
+  if (step?.title === "Think")
+    $("asideLesson").textContent =
+      "Find the move · " + Math.ceil(step.start + step.duration - t) + " s";
+  const id = step?.id ?? idx;
+  if (playing && lastSound !== id) {
     live.pause();
-    lastSound = idx;
-    if (audio[idx]) {
-      live.src = "/speech/" + audio[idx].hash;
-      live.currentTime = Math.max(0, t - clock[idx].start);
+    lastSound = id;
+    soundStart = step?.start ?? clock[idx].start;
+    if (audio[id] && t - soundStart < audio[id].duration) {
+      live.src = "/speech/" + audio[id].hash;
+      live.currentTime = Math.max(0, t - soundStart);
       live.play().catch((e) => {
         if (e.name !== "AbortError") {
           stop();
@@ -260,10 +370,10 @@ function jump(i) {
 function tick() {
   if (!playing) return;
   let now = (performance.now() - start) / 1000;
-  if (audio[idx] && lastSound === idx && !live.ended) {
+  if (lastSound != null && audio[lastSound] && !live.ended && !live.paused) {
     now =
-      clock[idx].start +
-      Math.min(live.currentTime, clock[idx].duration - 0.001);
+      soundStart +
+      Math.min(live.currentTime, audio[lastSound].duration - 0.001);
     start = performance.now() - now * 1000;
   }
   seek(now);
@@ -271,6 +381,7 @@ function tick() {
   else frame = requestAnimationFrame(tick);
 }
 $("run").onclick = () => {
+  closeLine();
   if (playing) return stop();
   if (t >= total) t = 0;
   playing = true;
@@ -322,6 +433,7 @@ $("pace").onchange = () => {
 };
 $("announcement").oninput = () => {
   $("notice").textContent = doc.announcement = $("announcement").value;
+  showEvidence();
   change();
 };
 $("export").onclick = () => {
@@ -333,6 +445,7 @@ $("export").onclick = () => {
           {
             title: project.title,
             game: project.game,
+            analysisTrack: steps,
             segments: doc.segments.map((r, i) => ({
               ...r,
               ...clock[i],
@@ -377,7 +490,7 @@ async function offer(kind) {
     sound = kind === "audio",
     provider = sound ? p.engine : p.provider;
   let needKey = provider !== "Mac" && !settings.configured.includes(provider);
-  let count = doc.segments.filter((r, i) => r.text.trim() && !audio[i]).length;
+  let count = speechRows().filter((r, i) => r.text.trim() && !audio[i]).length;
   $("heading").textContent = sound
     ? "Create audio"
     : kind === "one"
@@ -398,11 +511,16 @@ async function offer(kind) {
       (provider === "Mac"
         ? "Speech runs on your Mac."
         : "Spoken text will be sent to OpenAI. Charges may apply.")
-    : "Uses your global prompt. The selected game, move facts, and available notes by " +
-      (g.h.Annotator || "the PGN author") +
+    : (project.facts[0]?.engine
+        ? "Includes Stockfish analysis. "
+        : "Board facts only. Analyze first for engine commentary. ") +
+      "Uses your global prompt. The selected game, move facts, and available notes" +
       " will be sent to " +
       provider +
       ". Charges may apply. Review before replacing text.";
+  if (kind === "all" && project.suggestion && !doc.noTrack)
+    $("disclosure").textContent +=
+      " Applying this draft includes the timed analysis track.";
   $("send").textContent = sound ? "Generate audio" : "Generate draft";
   if (needKey)
     $("error").textContent =
@@ -431,10 +549,10 @@ $("config").onsubmit = async (e) => {
   $("error").textContent = "Generating…";
   try {
     if (scope === "audio") {
-      for (let r of doc.segments) {
+      for (let r of speechRows()) {
         if (!r.text.trim() || audio[r.ply]) continue;
         $("error").textContent =
-          "Creating audio · cue " + (r.ply + 1) + " of " + doc.segments.length;
+          "Creating audio · cue " + (r.ply + 1) + " of " + speechRows().length;
         audio[r.ply] = await call(base + "/audio/" + r.ply, {
           version: project.version,
           settings: settings.settings,
@@ -443,28 +561,37 @@ $("config").onsubmit = async (e) => {
       dialog.close();
       status("Audio ready");
     } else {
-      const { segments } = await call(base + "/generate", {
+      const { segments, lesson } = await call(base + "/generate", {
         ply: scope === "one" ? idx : null,
         settings: settings.settings,
       });
       $("config").hidden = true;
       $("review").hidden = false;
       $("changes").replaceChildren(
-        ...segments.map((r) => {
-          let p = document.createElement("p");
-          p.textContent =
-            (line[r.ply]?.san || "Intro") +
-            " · " +
-            r.label +
-            " — " +
-            (r.text || "Pause");
-          return p;
-        }),
+        ...segments
+          .flatMap((r) => [
+            r,
+            ...(lesson?.frames || []).filter((f) => f.anchor === r.ply),
+          ])
+          .map((r) => {
+            let p = document.createElement("p");
+            p.textContent =
+              (r.kind ? "Analysis" : line[r.ply]?.san || "Intro") +
+              " · " +
+              (r.label || r.title) +
+              " — " +
+              (r.text || "Pause");
+            return p;
+          }),
       );
       $("apply").onclick = async () => {
         for (let r of segments) {
           doc.segments[r.ply] = r;
           doc.sources[r.ply] = settings.settings.provider;
+        }
+        if (scope === "all") {
+          if (lesson) doc.lesson = lesson;
+          else delete doc.lesson;
         }
         dialog.close();
         change();
@@ -506,7 +633,280 @@ async function init() {
     person("White");
   $("pace").value = doc.pace;
   $("notice").textContent = $("announcement").value = doc.announcement;
+  stage = await makeStage($("output"), g, players, doc);
   await refresh();
   status("Saved");
+  checkEngine();
 }
-init();
+import { Chess } from "./motion/chess.js";
+let stage,
+  variationTimer,
+  pollTimer,
+  engineRunning = false;
+function score(x) {
+  return x.mate != null
+    ? "M" + x.mate
+    : (x.cp >= 0 ? "+" : "") + (x.cp / 100).toFixed(2);
+}
+function historical() {
+  if (!idx) return stage.intro(t || 4);
+  const n = line[idx],
+    f = project.facts[idx - 1];
+  const caption = f.caption;
+  stage.board(
+    f.position,
+    [n.geometry.origin, n.geometry.destination],
+    f.focus,
+    n.number + (f.side === "white" ? ". " : "...") + n.san,
+    doc.announcement || caption,
+  );
+}
+function closeLine() {
+  if (variationTimer != null) {
+    clearTimeout(variationTimer);
+    variationTimer = null;
+    historical();
+    $("returnLine").hidden = true;
+  }
+}
+function playLine(option) {
+  stop();
+  const board = new Chess(line[idx].before_fen);
+  const sequence = option.line
+    .replace(/\d+\.+/g, " ")
+    .trim()
+    .split(/\s+/);
+  let k = 0;
+  function step() {
+    if (k === sequence.length) return closeLine();
+    const m = board.move(sequence[k++]);
+    stage.board(
+      board.fen(),
+      [m.from, m.to],
+      [],
+      "Analysis",
+      "If " + m.san + " · " + k + " / " + sequence.length,
+    );
+    variationTimer = setTimeout(step, 1150);
+  }
+  stage.board(board.fen(), [], [], "Analysis", "Possible line", {
+    from: option.uci.slice(0, 2),
+    to: option.uci.slice(2, 4),
+  });
+  $("returnLine").hidden = false;
+  variationTimer = setTimeout(step, 1300);
+}
+function showEvidence() {
+  closeLine();
+  historical();
+  const f = project.facts[idx - 1],
+    e = f?.engine,
+    box = $("analysisBox"),
+    v = $("variations");
+  v.replaceChildren();
+  $("inspector").hidden = !f;
+  if (f) {
+    $("choice").value = doc.choices?.[idx] || "auto";
+    $("choice").querySelector("[value=line]").disabled = !e || idx === 1;
+    $("choice").querySelector("[value=arrow]").disabled =
+      !e || idx === 1 || !e.options.some((o) => o.uci !== f.uci);
+    const h = f.history;
+    $("decision").textContent = [
+      f.phase,
+      f.treatment,
+      "Priority " + f.priority,
+      ...f.reasons,
+    ].join(" · ");
+    $("reason").textContent = [
+      f.reference
+        ? "Opening reference matched"
+        : "No exact named or reference match",
+      h
+        ? "Earlier library games here: " +
+          h.earlier_local_games +
+          " · played " +
+          h.played +
+          " times " +
+          h.common.map(([m, n]) => m + " (" + n + ")").join(", ")
+        : "Date or history unavailable",
+      f.note ? "PGN · " + f.note : "",
+      f.balance,
+      f.tempo,
+      f.offer ? "Exchange · " + f.offer.response : "",
+      f.precision,
+      ...f.signals,
+      f.arithmetic
+        ? "Conditional exchange · " + f.arithmetic.attacker + " ≈ 3, rook ≈ 5"
+        : "",
+      e?.gap_cp != null
+        ? "First to second · " +
+          (e.gap_cp >= 9000 ? "mate involved" : e.gap_cp + " cp") +
+          " · " +
+          (e.rechecked ? "rechecked" : "initial search")
+        : "",
+      e ? "Estimated points lost · " + e.expected_points_lost_pct + "%" : "",
+      f.strategy
+        ? Object.entries(f.strategy)
+            .map(
+              ([color, items]) =>
+                color +
+                "\n" +
+                Object.entries(items)
+                  .filter(([k, v]) => v?.length)
+                  .map(
+                    ([k, v]) =>
+                      k.replaceAll("_", " ") +
+                      " · " +
+                      (Array.isArray(v) ? v.join(", ") : v),
+                  )
+                  .join("\n"),
+            )
+            .join("\n\n")
+        : "",
+      ...(project.suggestion?.frames || [])
+        .filter((s) => s.anchor === idx)
+        .map((s) => "↳ " + s.title + " " + (s.reason || "")),
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  let notes = (f?.focus || []).map(
+    (x) =>
+      x.piece +
+      " " +
+      x.origin +
+      " " +
+      x.kind +
+      " " +
+      x.target +
+      " " +
+      x.square +
+      (x.pinned ? " (pinned)" : ""),
+  );
+  if (e) {
+    notes.unshift(
+      (e.pivot ? "◆ Turning point · " : "") +
+        e.assessment +
+        " · " +
+        score(e.played) +
+        " (White)\nPlayed " +
+        (e.rank ? "#" + e.rank : "outside top " + e.options.length) +
+        " · depth " +
+        e.played.depth,
+    );
+    for (const [i, o] of e.options.entries()) {
+      let b = document.createElement("button");
+      b.textContent = "▷ " + (i + 1) + "   " + score(o) + "   " + o.line;
+      b.onclick = () => playLine(o);
+      v.append(b);
+    }
+  }
+  box.textContent = notes.join("\n");
+}
+async function checkEngine(body) {
+  clearTimeout(pollTimer);
+  try {
+    let r = await call(base + "/analysis", body);
+    engineRunning = r.state === "running";
+    $("generate").disabled = $("one").disabled = engineRunning;
+    $("analyse").textContent = engineRunning
+      ? "Cancel"
+      : r.state === "missing"
+        ? "Setup"
+        : r.state === "ready"
+          ? "Next pivot"
+          : "Analyze game";
+    $("engineState").textContent = {
+      missing: "Stockfish unavailable",
+      idle: "Local Stockfish",
+      ready: r.name,
+      running: "Analyzing " + r.done + " / " + project.facts.length,
+      busy: "Analyzing another game",
+      cancelled: "Cancelled",
+      failed: "Search failed",
+    }[r.state];
+    $("analyse").disabled = r.state === "busy";
+    if (r.state === "busy" || engineRunning)
+      pollTimer = setTimeout(() => checkEngine(), 900);
+    if (r.state === "missing")
+      $("analyse").onclick = () =>
+        alert(
+          "Install Stockfish with Homebrew using brew install stockfish, then reload. Chess Studio checks /opt/homebrew/bin and /usr/local/bin. Without it, only board evidence is available.",
+        );
+    else if (r.state === "ready") {
+      if (!project.facts[0]?.engine) {
+        const current = await call(base);
+        project.facts = current.facts;
+        project.suggestion = current.suggestion;
+        timeline();
+        paint();
+        progress();
+      }
+      let pivots = project.facts
+        .filter((x) => x.engine?.pivot)
+        .map((x) => x.ply);
+      $("analyse").disabled = !pivots.length;
+      $("analyse").textContent = pivots.length
+        ? "Next pivot · " + pivots.length
+        : "Analyzed";
+      $("analyse").onclick = () =>
+        jump(pivots.find((i) => i > idx) || pivots[0]);
+    } else $("analyse").onclick = () => checkEngine({ cancel: engineRunning });
+  } catch (e) {
+    status(e.message, true);
+  }
+}
+$("returnLine").onclick = closeLine;
+for (let k of ["white", "black"])
+  $("flip" + k).onclick = () => {
+    stage.flip(k);
+    showEvidence();
+  };
+init().catch((e) => status(e.message, true));
+
+$("teach").onclick = async () => {
+  stop();
+  if (!doc.lesson) {
+    delete doc.noTrack;
+    doc.lesson = project.suggestion;
+    change();
+    await refresh();
+  }
+  const next = steps.find((s) => s.anchor !== idx && s.start > t) || steps[0];
+  seek(next.start, true);
+};
+$("omit").onclick = async () => {
+  stop();
+  delete doc.lesson;
+  doc.noTrack = true;
+  change();
+  await refresh();
+};
+
+$("choice").onchange = async () => {
+  stop();
+  doc.choices ??= {};
+  if ($("choice").value === "auto") delete doc.choices[idx];
+  else doc.choices[idx] = $("choice").value;
+  if (doc.choices[idx] === "line")
+    for (const k in doc.choices)
+      if (+k !== idx && doc.choices[k] === "line") delete doc.choices[k];
+  if (["arrow", "line"].includes(doc.choices[idx])) delete doc.noTrack;
+  change();
+  try {
+    await flush();
+    let current = await call(base);
+    project.facts = current.facts;
+    project.suggestion = current.suggestion;
+    timeline();
+    jump(idx);
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+$("speed").onchange = () => {
+  stop();
+  doc.bookSeconds = Math.max(0.5, Math.min(4, +$("speed").value || 1.25));
+  retime();
+  jump(idx);
+};

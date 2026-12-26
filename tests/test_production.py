@@ -27,7 +27,7 @@ def test_separate_projects(client, project):
     r = client.get(project).json
     other = post(client, "/productions", game=r["game"], title="Second").json["id"]
     d = r["document"]
-    assert d["segments"][1]["text"] == "Original note"
+    assert all("Original note" not in row["text"] for row in d["segments"])
     d["segments"][1]["text"] = "My edit"
     assert post(client, project, document=d, version=1).status_code == 200
     assert post(client, project, document=d, version=1).status_code == 409
@@ -57,7 +57,7 @@ def test_narration(client, project, monkeypatch, provider):
         assert key == secret and temp == 0.4 and name == provider
         assert info["brief"] == settings["brief"]
         assert info["moves"][0]["note"] == "Original note"
-        assert info["annotator"] == "Tester"
+        assert "annotator" not in info and "Tester" not in message
         assert any(n["comment"] == "Nested" for n in info["annotations"])
         return [dict(ply=i, text="Test", label="Label") for i in info["requested"]]
 
@@ -95,7 +95,7 @@ def test_cache(client, project, monkeypatch):
         return buf.getvalue()
 
     monkeypatch.setattr(voices, "synth", synth)
-    for i in (0, 1, 1):
+    for i in (0, 3, 3):
         a = post(
             client, project + "/audio/" + str(i), settings=voices.DEFAULTS, version=1
         ).json
@@ -103,14 +103,14 @@ def test_cache(client, project, monkeypatch):
         assert client.get("/speech/" + a["hash"]).data.startswith(b"RIFF")
     assert len(calls) == 2
     d = client.get(project).json["document"]
-    d["segments"][1]["text"] = "Edit"
+    d["segments"][3]["text"] = "Edit"
     post(client, project, document=d, version=1)
     assert list(client.get(project + "/audio").json) == ["0"]
     post(client, "/preferences", settings=voices.DEFAULTS | dict(rate=200))
     assert client.get(project + "/audio").json == {}
     assert (
         post(
-            client, project + "/audio/1", version=1, settings=voices.DEFAULTS
+            client, project + "/audio/3", version=1, settings=voices.DEFAULTS
         ).status_code
         == 409
     )
@@ -166,3 +166,29 @@ def test_provider_request(monkeypatch, provider):
     assert "fake-credential" not in path + json.dumps(body)
     assert "fake-credential" in str(headers)
     assert body.get("generationConfig", body)["temperature"] == 0.4
+
+
+def test_opening_evidence():
+    import chess.pgn, io, opening
+
+    moves = (
+        "1. Nf3 d5 2. g3 g6 3. Bg2 Bg7 4. d4 c6 5. O-O Nf6 6. b3 O-O 7. Bb2 Bf5 8. c4 *"
+    )
+    game = chess.pgn.read_game(io.StringIO(moves))
+    facts = production.evidence(app.parse(game, "g"))
+    assert facts[2]["opening"]["eco"] == "A07"
+    assert facts[3]["opening"]["name"].endswith("Double Fianchetto")
+    assert opening.cues(facts) == {
+        3: "King's Indian Attack",
+        15: "Neo-Grünfeld Defense",
+    }
+    assert facts[-1]["opening"]["transposition"]
+    assert facts[-1]["opening"]["eco"] == "D78"
+    b = chess.Board()
+    for move in facts[-1]["opening"]["reference"].split():
+        b.push_uci(move)
+    assert b.epd() == game.end().board().epd()
+    b = chess.Board()
+    b.push_san("e4")
+    b.push_san("c5")
+    assert opening.match(b)["name"].startswith("Sicilian Defense")

@@ -21,9 +21,11 @@
     <div class="workspace">
       <div class="stage">
         <div class="bar">
-          <b>Program preview</b><small>16:9 &nbsp; / &nbsp; 1920 × 1080</small>
+          <b>Program preview</b><small id="engineState"></small
+          ><button id="analyse">Analyze game</button>
         </div>
         <div id="film">
+          <canvas id="output" width="1920" height="1080"></canvas>
           <div id="cast"></div>
           <div id="center"><div id="screen"></div></div>
           <div id="rail">
@@ -40,6 +42,7 @@
           <button id="prev" title="Previous cue">‹</button
           ><button class="primary" id="run">▶︎ Play</button
           ><button id="forward" title="Next cue">›</button
+          ><button hidden id="returnLine">Return to game</button
           ><output id="counter"></output><small id="voice"></small>
         </div>
       </div>
@@ -47,6 +50,27 @@
         <div class="bar"><b>Narration</b><small id="origin"></small></div>
         <div id="contents">
           <div class="bar"><b id="cue"></b><small id="duration"></small></div>
+          <div id="asideLesson" hidden></div>
+          <details id="inspector">
+            <summary>Analyzer inspector</summary>
+            <div id="decision"></div>
+            <label
+              >Editorial choice<select id="choice">
+                <option value="auto">Automatic</option>
+                <option value="include">Include highlight</option>
+                <option value="skip">Skip commentary</option>
+                <option value="arrow">Show alternatives with arrows</option>
+                <option value="line">Explore a variation</option>
+              </select></label
+            >
+            <small
+              >Changes apply to the next draft. Existing audio stays
+              intact.</small
+            >
+            <pre id="reason"></pre>
+          </details>
+          <div id="analysisBox"></div>
+          <div id="variations"></div>
           <label>Scene label<input id="label" maxlength="100" /></label>
           <label
             >Spoken text<textarea
@@ -64,6 +88,16 @@
           </details>
           <details>
             <summary>Project settings</summary>
+            <label
+              >Seconds per silent theory move<input
+                id="speed"
+                type="number"
+                min=".5"
+                max="4"
+                step=".25"
+            /></label>
+            <button id="flipwhite">Flip White portrait</button>
+            <button id="flipblack">Flip Black portrait</button>
             <label
               >Announcement in right panel<textarea
                 id="announcement"
@@ -83,8 +117,11 @@
     </div>
     <div class="timeline">
       <div class="bar">
-        <b>Narration timeline</b><small id="estimate"></small
-        ><button id="minus">−</button><button id="plus">+</button>
+        <b>Narration timeline</b><button id="moments">Highlights</button
+        ><button hidden id="teach">Add lesson</button
+        ><button hidden id="omit">Remove lesson</button
+        ><small id="estimate"></small><button id="minus">−</button
+        ><button id="plus">+</button>
       </div>
       <input
         id="scrub"
@@ -97,6 +134,7 @@
       <div id="scroll">
         <div id="track">
           <div id="clips"></div>
+          <div id="branch"></div>
           <div id="needle"></div>
         </div>
       </div>
@@ -128,5 +166,5 @@
     </div>
   </dialog>
   <script src="settings.js"></script>
-  <script src="editor.js"></script>
+  <script type="module" src="editor.js"></script>
 </html>
